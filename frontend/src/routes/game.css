@@ -22,12 +22,6 @@
 }
 
 /* 머리글 */
-.kg-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
 .kg-title {
   margin: 0;
   font-family: var(--display);
@@ -39,12 +33,48 @@
   font-size: 0.95rem;
 }
 
+/* 모드 선택 */
+.kg-tabs {
+  display: flex;
+  gap: 10px;
+  margin-top: 22px;
+}
+.kg-tab {
+  padding: 8px 20px;
+  background: #fff;
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  font-family: var(--display);
+  font-size: 1.1rem;
+  transition: transform 0.08s, box-shadow 0.08s;
+}
+.kg-tab[aria-selected="true"] {
+  background: var(--warm);
+  box-shadow: 0 4px 0 var(--ink);
+}
+.kg-tab:focus-visible {
+  outline: 3px solid var(--hot);
+  outline-offset: 3px;
+}
+
+/* 모드 안내 */
+.kg-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  margin: 18px 6px 0;
+  font-weight: 700;
+}
+
 /* 마스코트와 말풍선 */
 .kg-stage {
   display: flex;
   align-items: center;
   gap: 20px;
-  margin: 24px 0 22px;
+  margin: 14px 0 22px;
 }
 .kg-mascot {
   --body: var(--idle);

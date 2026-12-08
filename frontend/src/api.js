@@ -20,7 +20,9 @@ export async function api(path, options = {}) {
   if (!res.ok) {
     // FastAPI의 입력 검증 오류(422)는 detail이 배열이다
     const detail = typeof data?.detail === "string" ? data.detail : "요청을 처리하지 못했다";
-    throw new Error(detail);
+    const error = new Error(detail);
+    error.status = res.status; // 호출하는 쪽이 404 같은 상태에 따라 다르게 처리할 수 있다
+    throw error;
   }
   return data;
 }
