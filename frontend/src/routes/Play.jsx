@@ -90,7 +90,7 @@ export default function Play({ mode }) {
           aria-label="추측할 단어"
         />
         <button type="submit" className="kg-btn" disabled={busy || !playable || !word.trim()}>
-          맞혀 보기
+          {busy && gameId !== null ? "찾는 중…" : "맞혀 보기"}
         </button>
       </form>
 

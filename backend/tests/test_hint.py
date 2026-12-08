@@ -1,7 +1,7 @@
 import pytest
 
 from config import settings
-from hints import find_leak, neighbors_near_rank
+from hints import find_leak, neighbors_near_rank, text_of
 
 
 @pytest.fixture(autouse=True)
@@ -122,3 +122,28 @@ def test_claude_failure_returns_detail_and_can_be_retried(client, game, claude):
     assert failed.status_code == 502
     assert "detail" in failed.json()
     assert ok.json() == {"n": 1, "hint": "다시 받은 힌트"}
+
+
+# ---- Claude 응답에서 문장 꺼내기 ----
+
+class Block:
+    def __init__(self, type, text=None):
+        self.type = type
+        if text is not None:
+            self.text = text  # thinking 블록에는 text 속성이 없다
+
+
+class Message:
+    def __init__(self, *content):
+        self.content = list(content)
+
+
+def test_text_of_skips_thinking_blocks():
+    message = Message(Block("thinking"), Block("text", " 좋은 힌트다 "))
+
+    assert text_of(message) == "좋은 힌트다"
+
+
+def test_text_of_joins_text_blocks_and_handles_no_text():
+    assert text_of(Message(Block("text", "하나. "), Block("text", "둘."))) == "하나. 둘."
+    assert text_of(Message(Block("thinking"))) == ""

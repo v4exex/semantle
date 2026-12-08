@@ -24,7 +24,7 @@ def create_game(body: GameStart | None = None, db: Session = Depends(get_db)):
     else:
         answer = daily.pick_random_word(db)
     if answer is None:
-        raise HTTPException(status_code=503, detail="단어가 없다. seed.py를 먼저 실행해야 한다")
+        raise HTTPException(status_code=503, detail="단어가 없어요. seed.py를 먼저 실행해야 해요")
 
     game = Game(answer=answer, daily_date=day)
     db.add(game)

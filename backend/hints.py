@@ -50,7 +50,7 @@ _SYSTEM = """당신은 한국어 단어 맞히기 게임(꼬맨틀)의 힌트를
 - 정답을 말하지 않는다. 정답이 들어간 합성어나 같은 어근의 말도 쓰지 않는다
 - 주어진 주변 단어를 그대로 쓰지 않는다
 - 정답의 첫 글자나 글자 수를 알려 주지 않는다
-- 한두 문장, 한국어로만 쓴다. 힌트 문장만 출력한다"""
+- 한두 문장, 한국어로만 쓴다. 말투는 부드러운 해요체(~해요, ~이에요)로 통일한다. 힌트 문장만 출력한다"""
 
 
 def _level(n: int, total: int) -> str:
@@ -61,11 +61,16 @@ def _level(n: int, total: int) -> str:
     return "꽤 구체적으로. 쓰임새나 떠오르는 장면까지 알려 준다. 그래도 정답을 직접 말하지는 않는다."
 
 
+def text_of(message) -> str:
+    """응답에서 문장(text 블록)만 모아 돌려준다. 생각 과정(thinking) 같은 다른 블록은 건너뛴다."""
+    return "".join(block.text for block in message.content if block.type == "text").strip()
+
+
 def ask_claude(answer: str, neighbors: list[str], n: int, total: int) -> str:
     client = anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY)
     message = client.messages.create(
         model=settings.HINT_MODEL,
-        max_tokens=300,
+        max_tokens=1024,
         system=_SYSTEM,
         messages=[
             {
@@ -78,7 +83,7 @@ def ask_claude(answer: str, neighbors: list[str], n: int, total: int) -> str:
             }
         ],
     )
-    return message.content[0].text.strip()
+    return text_of(message)
 
 
 def make_hint(session: Session, answer: str, n: int) -> str:

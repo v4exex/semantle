@@ -22,10 +22,10 @@ _HANGUL = re.compile(r"[가-힣]+")
 def _check_word(word: str) -> str:
     word = word.strip()
     if not word:
-        raise HTTPException(status_code=400, detail="단어를 입력해야 한다")
+        raise HTTPException(status_code=400, detail="단어를 입력해야 해요")
     if not _HANGUL.fullmatch(word) or len(word) > settings.WORD_MAX_LENGTH:
         raise HTTPException(
-            status_code=400, detail=f"한글 1~{settings.WORD_MAX_LENGTH}자만 입력할 수 있다"
+            status_code=400, detail=f"한글 1~{settings.WORD_MAX_LENGTH}자만 입력할 수 있어요"
         )
     return word
 
@@ -41,7 +41,7 @@ def similar(game_id: int, word: str, db: Session = Depends(get_db)):
             vector = embedding.embed_word(word)
         except Exception:
             log.exception("Voyage 조회 실패")
-            raise HTTPException(status_code=502, detail="단어를 조회하지 못했다. 잠시 뒤 다시 해 보자")
+            raise HTTPException(status_code=502, detail="단어를 조회하지 못했어요. 잠시 뒤 다시 해 봐요")
         db.execute(
             insert(WordEmbedding)
             .values(word=word, embedding=vector, in_list=False)

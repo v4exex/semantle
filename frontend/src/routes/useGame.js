@@ -53,9 +53,11 @@ function normalize(saved) {
  */
 export default function useGame(mode) {
   const [key] = useState(() => (mode === "daily" ? `daily:${todayKst()}` : "practice"));
-  const [game, setGame] = useState(() => normalize(load(key)));
+  const [saved] = useState(() => normalize(load(key)));
+  const [game, setGame] = useState(saved);
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  // 저장된 게임이 없으면 곧바로 새 게임을 만들러 가므로 처음부터 바쁜 상태다
+  const [busy, setBusy] = useState(saved === null);
   const [hintBusy, setHintBusy] = useState(false);
   const started = useRef(false);
 
@@ -72,9 +74,8 @@ export default function useGame(mode) {
     if (game) save(key, game);
   }, [key, game]);
 
-  async function startNew() {
-    setError("");
-    setBusy(true);
+  // 서버에 새 게임을 만들어 달라고 요청한다(상태 표시는 부르는 쪽이 한다)
+  async function create() {
     try {
       const data = await api("/api/games", {
         method: "POST",
@@ -90,11 +91,18 @@ export default function useGame(mode) {
     }
   }
 
+  function startNew() {
+    setError("");
+    setBusy(true);
+    return create();
+  }
+
   // 저장된 게임이 없으면 처음 열 때 한 번 시작한다(StrictMode가 효과를 두 번 돌려도 한 번만)
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    if (game === null) startNew();
+    if (saved === null) create();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // 서버에 없는 게임(서버 DB를 비웠을 때 등)이면 저장된 기록을 버리고 새로 시작한다. 처리했으면 true
