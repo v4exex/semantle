@@ -2,28 +2,46 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { load, remove, save } from "../storage";
 
+// 한 게임에서 쓸 수 있는 힌트 횟수. 서버 설정(HINT_RANKS의 길이)과 맞춘다.
+export const HINT_TOTAL = 6;
+
 // 한국 시간(UTC+9) 기준 오늘 날짜 "2026-12-08". 서버의 날짜 기준과 같다.
 export function todayKst() {
   return new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
-// 저장된 값이 우리가 기대하는 모양인지 확인한다. 아니면 없는 것으로 친다.
-function isValid(game) {
-  return (
-    game !== null &&
-    typeof game === "object" &&
-    Number.isInteger(game.gameId) &&
-    Array.isArray(game.guesses) &&
-    game.guesses.every(
-      (g) =>
-        g &&
-        typeof g.word === "string" &&
-        typeof g.similarity === "number" &&
-        typeof g.rank === "number" &&
-        typeof g.in_list === "boolean" &&
-        typeof g.correct === "boolean",
-    )
+function emptyGame(gameId) {
+  return { gameId, guesses: [], hints: [], gaveUp: false, answer: null };
+}
+
+// 저장된 값을 게임 상태로 바꾼다. 기대한 모양이 아니면 없는 것(null)으로 친다.
+// 예전 버전이 저장한 값에 없는 항목(hints 등)은 기본값으로 채운다.
+function normalize(saved) {
+  if (saved === null || typeof saved !== "object") return null;
+  if (!Number.isInteger(saved.gameId) || !Array.isArray(saved.guesses)) return null;
+
+  const guessesOk = saved.guesses.every(
+    (g) =>
+      g &&
+      typeof g.word === "string" &&
+      typeof g.similarity === "number" &&
+      typeof g.rank === "number" &&
+      typeof g.in_list === "boolean" &&
+      typeof g.correct === "boolean",
   );
+  if (!guessesOk) return null;
+
+  const hints = Array.isArray(saved.hints)
+    ? saved.hints.filter((h) => h && Number.isInteger(h.n) && typeof h.hint === "string")
+    : [];
+
+  return {
+    gameId: saved.gameId,
+    guesses: saved.guesses,
+    hints,
+    gaveUp: saved.gaveUp === true,
+    answer: typeof saved.answer === "string" ? saved.answer : null,
+  };
 }
 
 /**
@@ -31,20 +49,23 @@ function isValid(game) {
  * 상태는 localStorage에 저장되어서 새로고침해도 이어진다.
  *  - 오늘의 문제: 날짜별로 따로 저장한다(daily:2026-12-08). 오늘 기록이 있으면 이어 하고, 없으면 새로 시작한다
  *  - 연습: 하나만 저장한다. 기록이 있으면 이어 하고, "새 게임"을 누르면 바뀐다
+ * 저장하는 것: game_id, 추측 기록, 받은 힌트, 포기 여부와 공개된 정답
  */
 export default function useGame(mode) {
   const [key] = useState(() => (mode === "daily" ? `daily:${todayKst()}` : "practice"));
-  const [game, setGame] = useState(() => {
-    const saved = load(key);
-    return isValid(saved) ? saved : null;
-  });
+  const [game, setGame] = useState(() => normalize(load(key)));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [hintBusy, setHintBusy] = useState(false);
   const started = useRef(false);
 
   const gameId = game?.gameId ?? null;
   const guesses = game?.guesses ?? [];
-  const finished = guesses.some((g) => g.correct);
+  const hints = game?.hints ?? [];
+  const gaveUp = game?.gaveUp ?? false;
+  const answer = game?.answer ?? null;
+  const finished = gaveUp || guesses.some((g) => g.correct);
+  const hintsLeft = HINT_TOTAL - hints.length;
 
   // 상태가 바뀔 때마다 저장한다
   useEffect(() => {
@@ -59,7 +80,7 @@ export default function useGame(mode) {
         method: "POST",
         body: mode === "daily" ? { daily: true } : undefined,
       });
-      setGame({ gameId: data.game_id, guesses: [] });
+      setGame(emptyGame(data.game_id));
       return true;
     } catch (e) {
       setError(e.message);
@@ -76,6 +97,16 @@ export default function useGame(mode) {
     if (game === null) startNew();
   }, []);
 
+  // 서버에 없는 게임(서버 DB를 비웠을 때 등)이면 저장된 기록을 버리고 새로 시작한다. 처리했으면 true
+  async function recoverIfMissing(e) {
+    if (e.status !== 404) return false;
+    remove(key);
+    setGame(null);
+    await startNew();
+    setError("저장해 둔 게임을 서버에서 찾지 못해서 새로 시작했어요");
+    return true;
+  }
+
   // word를 추측한다. 성공하면 true
   async function guess(word) {
     if (busy || finished || gameId === null) return false;
@@ -91,21 +122,70 @@ export default function useGame(mode) {
       setGame((prev) => ({ ...prev, guesses: [...prev.guesses, data] }));
       return true;
     } catch (e) {
-      if (e.status === 404) {
-        // 서버에 없는 게임(서버 DB를 비웠을 때 등): 저장된 기록을 버리고 새로 시작한다
-        remove(key);
-        setGame(null);
-        setBusy(false);
-        await startNew();
-        setError("저장해 둔 게임을 서버에서 찾지 못해서 새로 시작했어요");
-        return false;
-      }
-      setError(e.message);
+      if (!(await recoverIfMissing(e))) setError(e.message);
       return false;
     } finally {
       setBusy(false);
     }
   }
 
-  return { key, gameId, guesses, finished, busy, error, startNew, guess };
+  // 다음 힌트를 받는다. 이미 받은 힌트는 저장된 문장을 그대로 보여 주므로 다시 요청하지 않는다.
+  // 서버가 실패하면 저장하지 않아서 횟수가 줄지 않는다.
+  async function askHint() {
+    if (hintBusy || finished || gameId === null || hintsLeft <= 0) return false;
+    const n = hints.length + 1;
+
+    setError("");
+    setHintBusy(true);
+    try {
+      const data = await api("/api/hint", { method: "POST", body: { game_id: gameId, n } });
+      setGame((prev) =>
+        prev.hints.some((h) => h.n === n)
+          ? prev
+          : { ...prev, hints: [...prev.hints, { n: data.n, hint: data.hint }] },
+      );
+      return true;
+    } catch (e) {
+      if (!(await recoverIfMissing(e))) setError(e.message);
+      return false;
+    } finally {
+      setHintBusy(false);
+    }
+  }
+
+  // 포기한다. 서버가 정답을 알려 주고 게임이 끝난다.
+  async function giveUp() {
+    if (busy || hintBusy || finished || gameId === null) return false;
+
+    setError("");
+    setBusy(true);
+    try {
+      const data = await api("/api/giveup", { method: "POST", body: { game_id: gameId } });
+      setGame((prev) => ({ ...prev, gaveUp: true, answer: data.answer }));
+      return true;
+    } catch (e) {
+      if (!(await recoverIfMissing(e))) setError(e.message);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return {
+    key,
+    gameId,
+    guesses,
+    hints,
+    hintsLeft,
+    gaveUp,
+    answer,
+    finished,
+    busy,
+    hintBusy,
+    error,
+    startNew,
+    guess,
+    askHint,
+    giveUp,
+  };
 }
