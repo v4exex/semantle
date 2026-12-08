@@ -6,6 +6,8 @@ from sqlalchemy.orm import Session
 import daily
 from deps import get_db, get_open_game
 from models import Game
+from config import settings
+from ranking import nearest_words
 from schemas import GameCreated, GameStart, GiveUpRequest, GiveUpResult
 
 router = APIRouter(prefix="/api")
@@ -37,4 +39,7 @@ def give_up(body: GiveUpRequest, db: Session = Depends(get_db)):
     game = get_open_game(db, body.game_id)
     game.finished_at = datetime.now()
     db.commit()
-    return GiveUpResult(answer=game.answer)
+    return GiveUpResult(
+        answer=game.answer,
+        nearest=nearest_words(db, game.answer, settings.NEAREST_LIMIT),
+    )

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { load, save } from "../storage";
 import GuessList from "./GuessList";
 import { HEAT_TEXT, heatOf } from "./heat";
 import Mascot from "./Mascot";
@@ -22,14 +23,17 @@ function dayLabel(key) {
 export default function Play({ mode }) {
   const game = useGame(mode);
   const { key, gameId, guesses, hints, hintsLeft, gaveUp, answer, finished } = game;
-  const { busy, hintBusy, error, startNew, guess, askHint, giveUp } = game;
+  const { nearest, registered, solved } = game;
+  const { busy, hintBusy, registerBusy, error, startNew, guess, askHint, giveUp, register } = game;
   const [word, setWord] = useState("");
+  const [nickname, setNickname] = useState(() => load("nickname") ?? "");
   const inputRef = useRef(null);
 
   const latest = guesses.at(-1) ?? null;
   // 포기했을 때는 풀이 죽은 얼굴을 보여 준다
   const mood = gaveUp ? "cold" : latest ? heatOf(latest) : "idle";
   const playable = gameId !== null && !finished;
+  const canRegister = mode === "daily" && solved && !registered;
 
   // 입력할 수 있는 상태가 되면 입력 칸에 커서를 둔다
   useEffect(() => {
@@ -41,6 +45,13 @@ export default function Play({ mode }) {
     const w = word.trim();
     if (!w) return;
     if (await guess(w)) setWord("");
+  }
+
+  async function submitScore(e) {
+    e.preventDefault();
+    const name = nickname.trim();
+    if (!name) return;
+    if (await register(name)) save("nickname", name);
   }
 
   async function newGame() {
@@ -77,6 +88,33 @@ export default function Play({ mode }) {
           {bubbleText({ mode, gameId, latest, count: guesses.length, gaveUp, answer })}
         </p>
       </section>
+
+      {canRegister && (
+        <form className="kg-register" onSubmit={submitScore}>
+          <p className="kg-register-text">닉네임을 정하고 오늘의 랭킹에 올려 보세요</p>
+          <div className="kg-form">
+            <input
+              className="kg-input"
+              value={nickname}
+              onChange={(e) => setNickname(e.target.value)}
+              placeholder="닉네임 (10자까지)"
+              maxLength={10}
+              autoComplete="off"
+              aria-label="닉네임"
+            />
+            <button type="submit" className="kg-btn" disabled={registerBusy || !nickname.trim()}>
+              {registerBusy ? "올리는 중…" : "랭킹에 올리기"}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {registered && (
+        <p className="kg-registered">
+          <i className="bi bi-trophy" /> {registered.nickname}님은 {registered.score}점으로 오늘 {registered.rank}위예요.
+          랭킹 탭에서 전체 순위를 볼 수 있어요
+        </p>
+      )}
 
       <form className="kg-form" onSubmit={submit}>
         <input
@@ -129,6 +167,13 @@ export default function Play({ mode }) {
             </li>
           ))}
         </ul>
+      )}
+
+      {gaveUp && nearest && nearest.length > 0 && (
+        <>
+          <p className="kg-count">정답과 가까운 단어 {nearest.length}개</p>
+          <GuessList guesses={nearest.map((n) => ({ ...n, in_list: true, correct: false }))} />
+        </>
       )}
 
       {guesses.length > 0 && (

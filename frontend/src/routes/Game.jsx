@@ -1,21 +1,25 @@
 import { useState } from "react";
 import { load, save } from "../storage";
+import History from "./History";
 import Play from "./Play";
+import Ranking from "./Ranking";
 import "./game.css";
 
-const MODES = [
+const TABS = [
   { id: "daily", label: "오늘의 문제" },
   { id: "practice", label: "연습" },
+  { id: "ranking", label: "랭킹" },
+  { id: "history", label: "내 기록" },
 ];
 
 export default function Game() {
-  const [mode, setMode] = useState(() => {
+  const [tab, setTab] = useState(() => {
     const saved = load("mode");
-    return MODES.some((m) => m.id === saved) ? saved : "daily";
+    return TABS.some((t) => t.id === saved) ? saved : "daily";
   });
 
   function choose(id) {
-    setMode(id);
+    setTab(id);
     save("mode", id);
   }
 
@@ -28,22 +32,24 @@ export default function Game() {
         </header>
 
         <div className="kg-tabs" role="tablist">
-          {MODES.map((m) => (
+          {TABS.map((t) => (
             <button
-              key={m.id}
+              key={t.id}
               type="button"
               role="tab"
-              aria-selected={mode === m.id}
+              aria-selected={tab === t.id}
               className="kg-tab"
-              onClick={() => choose(m.id)}
+              onClick={() => choose(t.id)}
             >
-              {m.label}
+              {t.label}
             </button>
           ))}
         </div>
 
-        {/* 모드가 바뀌면 화면을 새로 만들어서 그 모드의 저장된 게임을 불러온다 */}
-        <Play key={mode} mode={mode} />
+        {/* 탭이 바뀌면 화면을 새로 만든다. 게임 탭은 그 모드의 저장된 게임을 불러오고, 랭킹은 새로 가져온다 */}
+        {(tab === "daily" || tab === "practice") && <Play key={tab} mode={tab} />}
+        {tab === "ranking" && <Ranking key="ranking" />}
+        {tab === "history" && <History key="history" />}
       </main>
     </div>
   );

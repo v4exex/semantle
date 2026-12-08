@@ -2,6 +2,7 @@ import pytest
 
 from config import settings
 from hints import find_leak, neighbors_near_rank, text_of
+from models import Hint
 
 
 @pytest.fixture(autouse=True)
@@ -14,6 +15,13 @@ def small_settings(monkeypatch):
 
 def ask(client, game, n):
     return client.post("/api/hint", json={"game_id": game.id, "n": n})
+
+
+def give_hints(session, game, count):
+    """1번부터 count번까지 이미 받은 상태로 만든다."""
+    for n in range(1, count + 1):
+        session.add(Hint(game_id=game.id, n=n, text=f"이전 힌트 {n}"))
+    session.flush()
 
 
 # ---- 이웃 단어 뽑기 (정답 기준 순위: 가깝 1, 중간 2, 멀다 3, 반대 4) ----
@@ -52,7 +60,9 @@ def test_hint_returns_only_text(client, game, claude):
 
 
 @pytest.mark.parametrize("n, neighbor", [(1, "반대"), (2, "멀다"), (3, "중간"), (4, "가깝")])
-def test_hint_uses_neighbors_of_the_right_rank(client, game, claude, n, neighbor):
+def test_hint_uses_neighbors_of_the_right_rank(client, session, game, claude, n, neighbor):
+    give_hints(session, game, n - 1)
+
     ask(client, game, n)
 
     call = claude.calls[0]
@@ -61,7 +71,8 @@ def test_hint_uses_neighbors_of_the_right_rank(client, game, claude, n, neighbor
     assert (call["n"], call["total"]) == (n, 4)
 
 
-def test_hint_response_does_not_contain_answer_or_neighbors(client, game, claude):
+def test_hint_response_does_not_contain_answer_or_neighbors(client, session, game, claude):
+    give_hints(session, game, 1)
     claude.replies = ["물건을 담는 데 쓰는 것이다"]
 
     text = ask(client, game, 2).json()["hint"]
@@ -69,7 +80,8 @@ def test_hint_response_does_not_contain_answer_or_neighbors(client, game, claude
     assert "정답" not in text and "멀다" not in text
 
 
-def test_leaked_hint_is_discarded_and_requested_again(client, game, claude):
+def test_leaked_hint_is_discarded_and_requested_again(client, session, game, claude):
+    give_hints(session, game, 1)
     claude.replies = ["이건 정답이다", "멀다고 한다", "깨끗한 힌트"]
 
     r = ask(client, game, 2)
@@ -147,3 +159,43 @@ def test_text_of_skips_thinking_blocks():
 def test_text_of_joins_text_blocks_and_handles_no_text():
     assert text_of(Message(Block("text", "하나. "), Block("text", "둘."))) == "하나. 둘."
     assert text_of(Message(Block("thinking"))) == ""
+
+
+# ---- 서버가 힌트를 저장한다 ----
+
+def test_given_hint_is_saved(client, session, game, claude):
+    ask(client, game, 1)
+
+    saved = session.query(Hint).filter_by(game_id=game.id).all()
+    assert [(h.n, h.text) for h in saved] == [(1, "좋은 힌트다")]
+
+
+def test_asking_a_given_hint_again_returns_it_without_calling_claude(client, game, claude):
+    first = ask(client, game, 1).json()
+
+    again = ask(client, game, 1).json()
+
+    assert again == first
+    assert len(claude.calls) == 1  # 두 번째는 저장된 문장이다
+
+
+def test_skipping_ahead_is_rejected(client, game, claude):
+    r = ask(client, game, 3)
+
+    assert r.status_code == 400
+    assert "detail" in r.json()
+    assert claude.calls == []
+
+
+def test_hints_must_be_taken_in_order_and_total_is_capped(client, game, claude):
+    for n in range(1, 5):
+        assert ask(client, game, n).status_code == 200
+
+    assert ask(client, game, 5).status_code == 400  # 이 테스트는 4개짜리 설정이다
+
+
+def test_failed_hint_is_not_saved_so_it_does_not_count(client, session, game, claude):
+    claude.replies = [RuntimeError("claude down")]
+    ask(client, game, 1)
+
+    assert session.query(Hint).filter_by(game_id=game.id).count() == 0

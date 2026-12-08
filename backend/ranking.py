@@ -57,3 +57,20 @@ def measure(session: Session, answer: str, word: str) -> Measured | None:
         rank=closer + 1,
         in_list=guess.in_list,
     )
+
+
+def nearest_words(session: Session, answer: str, limit: int) -> list[dict]:
+    """정답과 가까운 목록 단어를 가까운 순으로 돌려준다(정답 제외, 순위는 1부터)."""
+    answer_vec = session.scalar(select(WordEmbedding.embedding).where(WordEmbedding.word == answer))
+    distance = WordEmbedding.embedding.cosine_distance(answer_vec)
+
+    rows = session.execute(
+        select(WordEmbedding.word, distance)
+        .where(WordEmbedding.in_list, WordEmbedding.word != answer)
+        .order_by(distance, WordEmbedding.word)
+        .limit(limit)
+    ).all()
+    return [
+        {"word": word, "similarity": round(100 * (1 - d), 2), "rank": i}
+        for i, (word, d) in enumerate(rows, start=1)
+    ]

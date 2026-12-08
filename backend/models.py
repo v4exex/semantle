@@ -1,7 +1,7 @@
 from datetime import date, datetime
 
 from pgvector.sqlalchemy import VECTOR
-from sqlalchemy import ForeignKey, func
+from sqlalchemy import ForeignKey, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from database import Base
@@ -38,12 +38,42 @@ class Game(Base):
     finished_at: Mapped[datetime | None] = mapped_column(default=None)
 
 
+class Guess(Base):
+    """한 게임에서 입력한 단어. 중복 입력을 막고 추측 횟수를 세는 데 쓴다."""
+
+    __tablename__ = "guesses"
+    __table_args__ = (UniqueConstraint("game_id", "word"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    game_id: Mapped[int] = mapped_column(ForeignKey("games.id"))
+    word: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Hint(Base):
+    """한 게임에서 받은 힌트. 사용한 힌트 횟수를 세고, 같은 힌트를 다시 요청하면 저장된 문장을 돌려준다."""
+
+    __tablename__ = "hints"
+    __table_args__ = (UniqueConstraint("game_id", "n"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    game_id: Mapped[int] = mapped_column(ForeignKey("games.id"))
+    n: Mapped[int]  # 몇 번째 힌트인지(1부터)
+    text: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class Score(Base):
+    """오늘의 문제 랭킹. 추측·힌트 횟수는 서버가 저장한 guesses, hints에서 세어 점수를 계산한다."""
+
     __tablename__ = "scores"
+    # 같은 날에는 닉네임 하나로 한 번만 등록할 수 있다
+    __table_args__ = (UniqueConstraint("daily_date", "nickname"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     # 한 게임당 한 번만 등록
     game_id: Mapped[int] = mapped_column(ForeignKey("games.id"), unique=True)
+    daily_date: Mapped[date]
     nickname: Mapped[str]
     score: Mapped[int]
     guess_count: Mapped[int]

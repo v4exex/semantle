@@ -293,3 +293,79 @@
   60% { transform: scale(1.06) rotate(2deg); }
   100% { transform: none; }
 }
+
+/* 랭킹 등록 */
+.kg-register { margin-bottom: 22px; }
+.kg-register-text { margin: 0 6px 10px; font-weight: 700; }
+.kg-registered {
+  margin: 0 0 22px;
+  padding: 12px 16px;
+  background: #e4dbff;
+  border: 2.5px solid var(--ink);
+  border-radius: 16px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+/* 랭킹 */
+.kg-empty { margin: 22px 6px 0; line-height: 1.6; }
+.kg-board { margin: 18px 0 0; padding: 0; list-style: none; }
+.kg-board-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+  padding: 10px 14px;
+  background: #fff;
+  border: 2.5px solid var(--ink);
+  border-radius: 16px;
+}
+.kg-medal {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  background: var(--idle);
+  border: 2.5px solid var(--ink);
+  border-radius: 50%;
+  font-family: var(--display);
+}
+.kg-medal--1 { background: var(--warm); }
+.kg-medal--2 { background: var(--cool); }
+.kg-medal--3 { background: var(--hot); }
+.kg-board-name {
+  overflow: hidden;
+  font-family: var(--display);
+  font-size: 1.2rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kg-board-detail { font-size: 0.85rem; white-space: nowrap; }
+.kg-board-score { min-width: 3.6em; font-family: var(--display); font-size: 1.15rem; text-align: right; }
+
+/* 내 기록 */
+.kg-history { margin: 18px 0 0; padding: 0; list-style: none; }
+.kg-history-row {
+  display: flex;
+  gap: 14px;
+  margin-bottom: 10px;
+  padding: 12px 16px;
+  background: #fff;
+  border: 2.5px solid var(--ink);
+  border-radius: 16px;
+}
+.kg-history-row--solved { background: #e9fbf4; }
+.kg-history-row--gaveUp { background: #fff0f5; }
+.kg-history-date { flex: none; min-width: 4.4em; font-family: var(--display); font-size: 1.1rem; }
+.kg-history-body { display: flex; flex-direction: column; gap: 2px; }
+.kg-history-word { font-family: var(--display); font-size: 1.2rem; font-weight: 400; }
+.kg-history-meta { font-size: 0.85rem; }
+
+.kg-tabs { flex-wrap: wrap; }
+
+@media (max-width: 420px) {
+  .kg-board-row { grid-template-columns: auto 1fr auto; }
+  .kg-board-detail { display: none; }
+  .kg-tab { padding: 8px 14px; font-size: 1rem; }
+}

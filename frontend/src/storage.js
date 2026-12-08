@@ -36,3 +36,18 @@ export function remove(key) {
     // 무시
   }
 }
+
+// prefix로 시작하는 저장 키 목록(접두어 "semantle:"은 뺀 이름)
+export function keys(prefix) {
+  try {
+    const full = PREFIX + prefix;
+    const found = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(full)) found.push(k.slice(PREFIX.length));
+    }
+    return found;
+  } catch {
+    return [];
+  }
+}

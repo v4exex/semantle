@@ -1,6 +1,7 @@
-from models import Game, WordEmbedding
+import pytest
 
 from helpers import vec
+from models import Game, WordEmbedding
 
 
 def test_new_game_picks_answer_from_list_and_hides_it(client, session, words):
@@ -35,7 +36,7 @@ def test_giveup_returns_answer_and_finishes_game(client, session, game):
     r = client.post("/api/giveup", json={"game_id": game.id})
 
     assert r.status_code == 200
-    assert r.json() == {"answer": "정답"}
+    assert r.json()["answer"] == "정답"
     assert session.get(Game, game.id).finished_at is not None
 
 
@@ -51,3 +52,22 @@ def test_giveup_unknown_game_is_404(client):
     r = client.post("/api/giveup", json={"game_id": 999999})
 
     assert r.status_code == 404
+
+
+def test_giveup_returns_nearest_list_words_in_order(client, game):
+    r = client.post("/api/giveup", json={"game_id": game.id})
+
+    nearest = r.json()["nearest"]
+    assert [n["word"] for n in nearest] == ["가깝", "중간", "멀다", "반대"]
+    assert [n["rank"] for n in nearest] == [1, 2, 3, 4]
+    assert nearest[0]["similarity"] == pytest.approx(99.50, abs=0.01)
+    assert "정답" not in [n["word"] for n in nearest]  # 정답 자신은 넣지 않는다
+
+
+def test_giveup_nearest_excludes_out_of_list_words(client, session, game):
+    session.add(WordEmbedding(word="백사장", embedding=vec(2, 1), in_list=False))
+    session.flush()
+
+    nearest = client.post("/api/giveup", json={"game_id": game.id}).json()["nearest"]
+
+    assert "백사장" not in [n["word"] for n in nearest]

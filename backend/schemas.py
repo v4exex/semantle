@@ -34,5 +34,38 @@ class GiveUpRequest(BaseModel):
     game_id: int
 
 
+class NearWord(BaseModel):
+    word: str
+    similarity: float
+    rank: int
+
+
 class GiveUpResult(BaseModel):
     answer: str
+    nearest: list[NearWord]  # 정답과 가까운 목록 단어(가까운 순)
+
+
+class ScoreRequest(BaseModel):
+    game_id: int
+    nickname: str
+
+
+class ScoreCreated(BaseModel):
+    nickname: str
+    score: int
+    guess_count: int
+    hint_count: int
+    rank: int  # 그날 랭킹에서의 순위(같은 점수는 같은 순위)
+
+
+class RankingItem(BaseModel):
+    rank: int
+    nickname: str
+    score: int
+    guess_count: int
+    hint_count: int
+
+
+class Ranking(BaseModel):
+    date: date
+    items: list[RankingItem]

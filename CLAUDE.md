@@ -37,7 +37,7 @@ spec/       semantle.md
 - 스키마 변경은 Alembic 마이그레이션으로 한다. DB를 손으로 고치지 않는다
 - 시드(`seed.py`)는 `data/word_vectors.json`을 읽어 `word_embeddings`에 채운다. 여러 번 돌려도 중복되지 않게 한다
 - DB는 pgvector 이미지(`compose.yaml`, 호스트 포트 5434)다. `vector` 확장은 마이그레이션에서 켠다
-- 테이블은 `games`, `daily_answers`, `word_embeddings`, `scores`다. 날짜는 한국 시간(UTC+9) 기준이다. 컬럼은 `spec/semantle.md`의 "DB 테이블"을 따른다
+- 테이블은 `games`, `guesses`, `hints`, `daily_answers`, `word_embeddings`, `scores`다. 날짜는 한국 시간(UTC+9) 기준이다. 컬럼은 `spec/semantle.md`의 "DB 테이블"을 따른다
 - 의존성은 `fastapi[standard]`를 쓴다
 
 ### 프론트 `frontend/`
@@ -50,7 +50,7 @@ spec/       semantle.md
 ### 게임 상태 저장
 
 - 로그인이 없으므로 추측 기록·통계·포기 여부 같은 게임 상태는 브라우저 `localStorage`에 저장한다. 쿠키는 쓰지 않는다
-- 서버는 상태를 기억하지 않는다(무상태). 요청에 필요한 값(단어, `game_id`)은 프론트가 보낸다
+- 게임 진행(입력한 단어, 받은 힌트)은 서버도 DB에 저장한다(`guesses`, `hints`). 중복 입력, 힌트 순서·횟수, 점수는 서버 기록으로 판단하고 프론트가 보내는 횟수는 믿지 않는다. `localStorage`는 화면을 이어 하기 위한 용도다
 - `localStorage` 읽기·쓰기는 한 곳(예: `src/storage.js`)에 모은다. 키에는 `semantle:` 접두어와 버전을 붙이고, 저장값이 깨졌거나 버전이 다르면 비우고 새로 시작한다
 - 진행 중인 게임(`game_id`, 추측 기록, 힌트)을 저장해 새로고침해도 이어 한다. 새 게임을 시작하면 새 `game_id`로 바꾼다
 

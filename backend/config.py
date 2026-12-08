@@ -23,5 +23,14 @@ class Settings(BaseSettings):
     # 정답이나 이웃 단어가 새어 나온 힌트를 버리고 다시 요청하는 최대 횟수
     HINT_RETRIES: int = 2
 
+    # 점수 = SCORE_BASE - 추측 횟수 * SCORE_PER_GUESS - 힌트 횟수 * SCORE_PER_HINT (0점 미만은 0점)
+    SCORE_BASE: int = 1000
+    SCORE_PER_GUESS: int = 10
+    SCORE_PER_HINT: int = 50
+    NICKNAME_MAX_LENGTH: int = 10
+    RANKING_LIMIT: int = 10
+    # 포기했을 때 보여 주는 가까운 단어 수
+    NEAREST_LIMIT: int = 10
+
 
 settings = Settings()

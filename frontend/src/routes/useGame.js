@@ -11,12 +11,12 @@ export function todayKst() {
 }
 
 function emptyGame(gameId) {
-  return { gameId, guesses: [], hints: [], gaveUp: false, answer: null };
+  return { gameId, guesses: [], hints: [], gaveUp: false, answer: null, nearest: null, registered: null };
 }
 
 // 저장된 값을 게임 상태로 바꾼다. 기대한 모양이 아니면 없는 것(null)으로 친다.
 // 예전 버전이 저장한 값에 없는 항목(hints 등)은 기본값으로 채운다.
-function normalize(saved) {
+export function normalizeGame(saved) {
   if (saved === null || typeof saved !== "object") return null;
   if (!Number.isInteger(saved.gameId) || !Array.isArray(saved.guesses)) return null;
 
@@ -35,12 +35,23 @@ function normalize(saved) {
     ? saved.hints.filter((h) => h && Number.isInteger(h.n) && typeof h.hint === "string")
     : [];
 
+  const nearest = Array.isArray(saved.nearest)
+    ? saved.nearest.filter(
+        (n) => n && typeof n.word === "string" && typeof n.similarity === "number" && Number.isInteger(n.rank),
+      )
+    : null;
+  const r = saved.registered;
+  const registered =
+    r && typeof r.nickname === "string" && typeof r.score === "number" && Number.isInteger(r.rank) ? r : null;
+
   return {
     gameId: saved.gameId,
     guesses: saved.guesses,
     hints,
     gaveUp: saved.gaveUp === true,
     answer: typeof saved.answer === "string" ? saved.answer : null,
+    nearest,
+    registered,
   };
 }
 
@@ -49,16 +60,17 @@ function normalize(saved) {
  * 상태는 localStorage에 저장되어서 새로고침해도 이어진다.
  *  - 오늘의 문제: 날짜별로 따로 저장한다(daily:2026-12-08). 오늘 기록이 있으면 이어 하고, 없으면 새로 시작한다
  *  - 연습: 하나만 저장한다. 기록이 있으면 이어 하고, "새 게임"을 누르면 바뀐다
- * 저장하는 것: game_id, 추측 기록, 받은 힌트, 포기 여부와 공개된 정답
+ * 저장하는 것: game_id, 추측 기록, 받은 힌트, 포기 여부와 공개된 정답, 가까운 단어, 랭킹 등록 결과
  */
 export default function useGame(mode) {
   const [key] = useState(() => (mode === "daily" ? `daily:${todayKst()}` : "practice"));
-  const [saved] = useState(() => normalize(load(key)));
+  const [saved] = useState(() => normalizeGame(load(key)));
   const [game, setGame] = useState(saved);
   const [error, setError] = useState("");
   // 저장된 게임이 없으면 곧바로 새 게임을 만들러 가므로 처음부터 바쁜 상태다
   const [busy, setBusy] = useState(saved === null);
   const [hintBusy, setHintBusy] = useState(false);
+  const [registerBusy, setRegisterBusy] = useState(false);
   const started = useRef(false);
 
   const gameId = game?.gameId ?? null;
@@ -66,7 +78,10 @@ export default function useGame(mode) {
   const hints = game?.hints ?? [];
   const gaveUp = game?.gaveUp ?? false;
   const answer = game?.answer ?? null;
-  const finished = gaveUp || guesses.some((g) => g.correct);
+  const nearest = game?.nearest ?? null;
+  const registered = game?.registered ?? null;
+  const solved = guesses.some((g) => g.correct);
+  const finished = gaveUp || solved;
   const hintsLeft = HINT_TOTAL - hints.length;
 
   // 상태가 바뀔 때마다 저장한다
@@ -169,13 +184,31 @@ export default function useGame(mode) {
     setBusy(true);
     try {
       const data = await api("/api/giveup", { method: "POST", body: { game_id: gameId } });
-      setGame((prev) => ({ ...prev, gaveUp: true, answer: data.answer }));
+      setGame((prev) => ({ ...prev, gaveUp: true, answer: data.answer, nearest: data.nearest }));
       return true;
     } catch (e) {
       if (!(await recoverIfMissing(e))) setError(e.message);
       return false;
     } finally {
       setBusy(false);
+    }
+  }
+
+  // 오늘의 문제를 맞힌 게임을 랭킹에 올린다. 점수는 서버가 저장해 둔 기록으로 계산한다.
+  async function register(nickname) {
+    if (registerBusy || !solved || registered || gameId === null) return false;
+
+    setError("");
+    setRegisterBusy(true);
+    try {
+      const data = await api("/api/scores", { method: "POST", body: { game_id: gameId, nickname } });
+      setGame((prev) => ({ ...prev, registered: data }));
+      return true;
+    } catch (e) {
+      if (!(await recoverIfMissing(e))) setError(e.message);
+      return false;
+    } finally {
+      setRegisterBusy(false);
     }
   }
 
@@ -187,13 +220,18 @@ export default function useGame(mode) {
     hintsLeft,
     gaveUp,
     answer,
+    nearest,
+    registered,
+    solved,
     finished,
     busy,
     hintBusy,
+    registerBusy,
     error,
     startNew,
     guess,
     askHint,
     giveUp,
+    register,
   };
 }

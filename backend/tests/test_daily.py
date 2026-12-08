@@ -11,21 +11,6 @@ def start_daily(client):
     return client.post("/api/games", json={"daily": True})
 
 
-@pytest.fixture
-def day(monkeypatch):
-    """오늘 날짜를 바꿀 수 있게 한다. day.set(date(...))"""
-
-    class Today:
-        value = date(2026, 12, 8)
-
-        def set(self, d):
-            self.value = d
-
-    t = Today()
-    monkeypatch.setattr(daily, "today_kst", lambda now=None: t.value)
-    return t
-
-
 # ---- 한국 시간 날짜 ----
 
 @pytest.mark.parametrize(
