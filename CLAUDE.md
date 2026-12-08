@@ -37,7 +37,7 @@ spec/       semantle.md
 - 스키마 변경은 Alembic 마이그레이션으로 한다. DB를 손으로 고치지 않는다
 - 시드(`seed.py`)는 `data/word_vectors.json`을 읽어 `word_embeddings`에 채운다. 여러 번 돌려도 중복되지 않게 한다
 - DB는 pgvector 이미지(`compose.yaml`, 호스트 포트 5434)다. `vector` 확장은 마이그레이션에서 켠다
-- 테이블은 `games`, `word_embeddings`, `scores`다. 컬럼은 `spec/semantle.md`의 "DB 테이블"을 따른다
+- 테이블은 `games`, `daily_answers`, `word_embeddings`, `scores`다. 날짜는 한국 시간(UTC+9) 기준이다. 컬럼은 `spec/semantle.md`의 "DB 테이블"을 따른다
 - 의존성은 `fastapi[standard]`를 쓴다
 
 ### 프론트 `frontend/`

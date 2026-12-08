@@ -1,8 +1,15 @@
+from datetime import date
+
 from pydantic import BaseModel
+
+
+class GameStart(BaseModel):
+    daily: bool = False  # True면 오늘의 문제, False면 연습(무작위 정답)
 
 
 class GameCreated(BaseModel):
     game_id: int
+    daily_date: date | None = None  # 오늘의 문제면 그 날짜(한국 시간), 연습이면 null
 
 
 class SimilarResult(BaseModel):

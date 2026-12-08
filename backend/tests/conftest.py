@@ -29,6 +29,8 @@ def test_engine():
     engine = create_engine(_test_url)
     with engine.begin() as conn:
         conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+    # 테스트 DB 전용이다(위에서 이름이 _test로 끝나는지 확인). 스키마가 바뀌어도 항상 최신으로 만든다
+    Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     yield engine
     engine.dispose()

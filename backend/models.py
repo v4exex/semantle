@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 
 from pgvector.sqlalchemy import VECTOR
 from sqlalchemy import ForeignKey, func
@@ -18,11 +18,22 @@ class WordEmbedding(Base):
     in_list: Mapped[bool] = mapped_column(default=False, server_default="false")
 
 
+class DailyAnswer(Base):
+    """날짜(한국 시간)별 오늘의 문제 정답. 그날 처음 요청할 때 정해서 저장하고 모두가 같은 정답을 쓴다."""
+
+    __tablename__ = "daily_answers"
+
+    day: Mapped[date] = mapped_column(primary_key=True)
+    answer: Mapped[str] = mapped_column(ForeignKey("word_embeddings.word"))
+
+
 class Game(Base):
     __tablename__ = "games"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     answer: Mapped[str] = mapped_column(ForeignKey("word_embeddings.word"))
+    # 오늘의 문제면 그 날짜, 연습 게임이면 비어 있다
+    daily_date: Mapped[date | None] = mapped_column(default=None)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     finished_at: Mapped[datetime | None] = mapped_column(default=None)
 

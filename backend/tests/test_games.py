@@ -8,7 +8,8 @@ def test_new_game_picks_answer_from_list_and_hides_it(client, session, words):
 
     assert r.status_code == 200
     body = r.json()
-    assert set(body) == {"game_id"}
+    assert set(body) == {"game_id", "daily_date"}  # 정답은 없다
+    assert body["daily_date"] is None  # 연습 게임
     game = session.get(Game, body["game_id"])
     assert session.get(WordEmbedding, game.answer).in_list is True
     assert game.finished_at is None
