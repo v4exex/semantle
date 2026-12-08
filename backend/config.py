@@ -10,5 +10,18 @@ class Settings(BaseSettings):
 
     FRONTEND_ORIGIN: str = "http://localhost:5173"
 
+    VOYAGE_MODEL: str = "voyage-4-lite"
+    HINT_MODEL: str = "claude-haiku-5-5"
+
+    # 입력 제한: 한글 완성형 1~WORD_MAX_LENGTH자
+    WORD_MAX_LENGTH: int = 10
+
+    # N번째 힌트가 쓰는 순위. 리스트 길이가 곧 한 게임에서 쓸 수 있는 힌트 횟수다
+    HINT_RANKS: list[int] = [300, 150, 80, 40, 15, 5]
+    # 해당 순위의 앞뒤로 몇 개씩 묶을지
+    HINT_SPREAD: int = 3
+    # 정답이나 이웃 단어가 새어 나온 힌트를 버리고 다시 요청하는 최대 횟수
+    HINT_RETRIES: int = 2
+
 
 settings = Settings()

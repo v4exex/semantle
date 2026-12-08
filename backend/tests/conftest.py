@@ -46,3 +46,84 @@ def session(test_engine):
         session.close()
         transaction.rollback()
         connection.close()
+
+
+# ---- API 테스트용 ----
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+import embedding  # noqa: E402
+import hints  # noqa: E402
+from deps import get_db  # noqa: E402
+from helpers import OUT_OF_LIST, WORDS  # noqa: E402
+from main import app  # noqa: E402
+from models import Game, WordEmbedding  # noqa: E402
+
+
+@pytest.fixture
+def words(session):
+    """정답 하나와 목록 단어 네 개(helpers.WORDS)를 넣는다."""
+    for word, v in WORDS.items():
+        session.add(WordEmbedding(word=word, embedding=v, in_list=True))
+    session.flush()
+
+
+@pytest.fixture
+def game(session, words):
+    g = Game(answer="정답")
+    session.add(g)
+    session.flush()
+    return g
+
+
+@pytest.fixture
+def client(session):
+    app.dependency_overrides[get_db] = lambda: session
+    with TestClient(app) as c:
+        yield c
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def voyage(monkeypatch):
+    """Voyage를 가짜로 바꾼다. 실제로 부르지 않는다. 부른 단어는 voyage.calls에 쌓인다."""
+
+    class Fake:
+        calls: list[str] = []
+        fail = False
+
+        def __call__(self, word):
+            self.calls.append(word)
+            if self.fail:
+                raise RuntimeError("voyage down")
+            return OUT_OF_LIST[word]
+
+    fake = Fake()
+    fake.calls = []
+    monkeypatch.setattr(embedding, "embed_word", fake)
+    return fake
+
+
+@pytest.fixture
+def claude(monkeypatch):
+    """Claude를 가짜로 바꾼다. 실제로 부르지 않는다.
+
+    claude.replies에 돌려줄 문장을 차례로 넣고, 받은 인자는 claude.calls에 쌓인다.
+    replies를 다 쓰면 마지막 문장을 계속 돌려준다. 예외 객체를 넣으면 그것을 던진다.
+    """
+
+    class Fake:
+        replies: list = ["좋은 힌트다"]
+        calls: list = []
+
+        def __call__(self, answer, neighbors, n, total):
+            self.calls.append({"answer": answer, "neighbors": neighbors, "n": n, "total": total})
+            reply = self.replies[min(len(self.calls), len(self.replies)) - 1]
+            if isinstance(reply, Exception):
+                raise reply
+            return reply
+
+    fake = Fake()
+    fake.calls = []
+    monkeypatch.setattr(hints, "ask_claude", fake)
+    return fake
